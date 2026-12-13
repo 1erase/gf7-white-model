@@ -5,8 +5,9 @@ build-backend = "hatchling.build"
 [project]
 name = "gf7-white-model"
 version = "0.1.0"
-description = "高分七号 DSM 提取建筑白膜（LOD1）：nDSM 阈值提取、高度估计、OBJ/DXF/GeoJSON 输出"
+description = "LOD1 3D building white-model extraction CLI from satellite stereo DSM/DTM ASCII grids (GeoJSON/OBJ/DXF)"
 readme = "README.md"
+license = {text = "MIT"}
 requires-python = ">=3.10"
 dependencies = []
 

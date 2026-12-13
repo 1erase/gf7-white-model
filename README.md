@@ -1,36 +1,25 @@
-# gf7-white-model（高分七号提取白膜）
-
-从高分七号立体像对生产的 DSM 中提取建筑白膜（LOD1：平面轮廓 + 高度，
-无纹理），输出 GeoJSON 轮廓、OBJ/DXF 白模和逐栋报表。零依赖，Python ≥ 3.10。
-
-## 它在流程中的位置
-
+# gf7-white-model
+A zero-dependency Python (>= 3.10) CLI pipeline for extracting **LOD1 3D building white models** (2D footprints + roof elevations, untextured) from stereo-photogrammetry **DSM / DTM** elevation rasters (compatible with Pléiades, WorldView, ALOS PRISM, Gaofen-7, or airborne LiDAR ASCII grids). Outputs GeoJSON footprints, watertight OBJ/DXF 3D meshes, and per-building CSV metrics.
+## Where It Fits in the Photogrammetry Pipeline
 ```
-高分七号立体像对
-  -> 专业摄影测量软件：RPC 定向、核线重采样、密集匹配、DSM/DTM 生产、真正射纠正
-  -> GIS 软件：DSM/DTM 重采样到同一范围与分辨率，导出 ASCII grid (.asc)
-  -> 本工具：nDSM = DSM - DTM -> 高度阈值 -> 连通域 -> 轮廓追踪 -> 高度估计 -> 白模拉伸
-  -> QGIS / CAD 中叠加正射影像人工质检、修轮廓
+Stereo Satellite / Aerial Imagery Pairs
+  -> Photogrammetry Suite: RPC orientation, epipolar resampling, dense matching -> DSM / DTM
+  -> GIS Preprocessing: Co-register DSM & DTM to identical projected extent/resolution -> Esri ASCII Grid (.asc)
+  -> gf7-white-model: nDSM = DSM - DTM -> height thresholding -> connected components
+                      -> contour tracing (with interior courtyard holes) -> percentile roof height -> LOD1 extrusion
+  -> Downstream QA & Visualization:
+       * grok-geo-inspector (deterministic + xAI Grok spatial QA)
+       * geo3d-quick-viewer / QGIS / AutoCAD overlay inspection
 ```
-
-本工具不做原始影像的立体匹配，也不做深度学习建筑分割；它把 DSM 之后的
-提取、量测、建模这段做成可复现、可检查的命令行流程。树木、塔吊、临时构筑物
-等高出地面的非建筑物会被阈值一起提出来，需要用 `--exclude-mask`（如 NDVI
-植被掩膜）或人工质检剔除，报表里的 `confidence` 只是启发式提示，不是精度保证。
-
-## 安装
-
+This tool intentionally focuses on making the post-DSM **extraction, measurement, and watertight LOD1 meshing** stage deterministic, inspectable, and reproducible without heavy GDAL/deep-learning runtime dependencies. Elevated non-building objects (tree canopies, cranes, temporary structures) above the height threshold should be filtered via `--exclude-mask` (e.g., an NDVI vegetation mask), `--min-area`, or downstream QA.
+## Installation
 ```bash
 uv tool install .
-# 或免安装直接跑
+# Or run directly from source:
 PYTHONPATH=src python3 -m gf7_white_model.cli --help
 ```
-
-## 快速开始（合成数据演示）
-
+## Quick Start (Synthetic Benchmark Scene)
 ```bash
-just demo
-# 等价于：
 python3 examples/make_synthetic.py out
 gf7white inspect --dsm out/dsm.asc --dtm out/dtm.asc
 gf7white extract --dsm out/dsm.asc --dtm out/dtm.asc \
@@ -38,51 +27,38 @@ gf7white extract --dsm out/dsm.asc --dtm out/dtm.asc \
   --out-model out/white_model.obj \
   --out-csv out/report.csv
 ```
-
-合成场景含一栋 33m 塔楼、一栋 15m 的 L 形建筑、一栋 8m 仓库和几棵树，
-提取结果应为 3 栋建筑，树冠被最小面积过滤。
-
-## 真实数据用法
-
+The synthetic benchmark scene contains a 33m tower, a 15m L-shaped block, an 8m warehouse, and scattered tree canopies — `gf7white` extracts the 3 buildings cleanly while filtering out canopy clusters below the minimum area threshold.
+## Production Raster Usage
 ```bash
-# DSM/DTM 必须是投影坐标系（米）、同一范围同一分辨率的 ASCII grid
-gf7white extract --dsm gf7_dsm.asc --dtm gf7_dtm.asc \
+# DSM and DTM must share the same projected CRS (meters), extent, and cell size
+gf7white extract --dsm tile_dsm.asc --dtm tile_dtm.asc \
   --min-height 2.5 --min-area 50 \
-  --exclude-mask vegetation_mask.asc \
-  --out-geojson buildings.geojson --out-model white_model.dxf --out-csv report.csv
+  --exclude-mask vegetation_ndvi_mask.asc \
+  --out-geojson buildings.geojson \
+  --out-model white_model.dxf \
+  --out-csv report.csv
 ```
-
-常用参数：
-
-- `--min-height` nDSM 阈值（米），默认 2.5；低矮建筑多可降到 2，噪声大可升到 3+
-- `--min-area` 最小建筑平面面积（m²），默认 30，用于滤树冠和噪声斑块
-- `--height-percentile` 屋面高度取分位数，默认 90，抗边缘低像素和屋顶杂物
-- `--regularize-fill 0.85` 填充率高的轮廓用外接矩形替代，适合规则厂房
-- `--simplify 1.0` 轮廓抽稀容差（米），减少锯齿节点
-- `--base-mode ground` 白模底面放在地面高程；默认 `zero` 放在 0 高程便于 CAD 拼合
-- 没有 DTM 时可省略 `--dtm`，工具用 DSM 低分位数估地面（平坦地区可用，起伏大不准）
-
-## 已有轮廓时直接拉伸
-
-轮廓来自人工勾绘、分割模型或 OSM，高度在属性里（`height_m`/`height`/`floors`）：
-
+### Key Parameters
+- `--min-height`: nDSM elevation threshold in meters (default: `2.5`).
+- `--min-area`: Minimum building footprint area in $\text{m}^2$ (default: `30.0`) to reject canopy and DSM speckle noise.
+- `--height-percentile`: Roof height percentile across component pixels (default: `90.0`), robust against edge drop-offs and rooftop HVAC clutter.
+- `--regularize-fill`: Replace high-fill-ratio footprints (e.g., `>= 0.85`) with their bounding rectangle for clean industrial blocks.
+- `--simplify`: Contour Douglas-Peucker simplification tolerance in meters to reduce stair-step raster vertices.
+- `--base-mode`: `zero` (default, places bases at $Z=0$ for CAD assembly) or `ground` (places bases at local terrain elevation).
+- Omit `--dtm` in flat terrain to estimate ground elevation automatically from a low DSM percentile (`--ground-percentile`).
+## Direct Extrusion from Existing GeoJSON Footprints
+Already have footprints from manual digitization, segmentation models, or OpenStreetMap with height attributes (`height_m`, `height`, or `floors`)?
 ```bash
 gf7white extrude footprints.geojson -o white_model.obj
 ```
-
-经纬度坐标会自动换算为本地米制坐标（小范围近似）；投影坐标直接使用。
-
-## 输出
-
-- GeoJSON：每栋一个 Polygon，属性含 `height_m`、`base_elev_m`、`roof_elev_m`、
-  `area_m2`、`floors_est`、`fill_ratio`、`confidence` 等
-- OBJ/DXF：每栋一个分组/图层，LOD1 平屋顶白模，写入前做闭合流形校验
-- CSV：逐栋报表，便于抽查高度和面积
-- 庭院式建筑的内院洞口会保留在轮廓和白模中，不会被填实
-
-## 开发
-
+WGS84 lon/lat coordinates are automatically projected to local meters; planar projected coordinates are used directly.
+## Outputs
+- **GeoJSON**: Polygon features enriched with `height_m`, `base_elev_m`, `roof_elev_m`, `area_m2`, `floors_est`, `fill_ratio`, and heuristic `confidence` (interior courtyard holes preserved).
+- **OBJ / DXF**: Per-building grouped/layered LOD1 solids verified for closed manifold integrity prior to export.
+- **CSV**: Per-building tabular QA summary.
+## Testing
 ```bash
-just test   # 14 个测试：合成 DSM 提取、高度/面积真值、掩膜、经纬度拉伸
-just lint
+PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
+## License
+Released under the [MIT License](LICENSE).

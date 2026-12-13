@@ -37,7 +37,8 @@ def _add_extract_args(p: argparse.ArgumentParser) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="gf7white", description="高分七号 DSM 提取建筑白膜（LOD1）"
+        prog="gf7white",
+        description="LOD1 3D building white-model extraction from stereo photogrammetry DSM/DTM grids",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
