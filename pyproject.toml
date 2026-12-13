@@ -1,0 +1,21 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "gf7-white-model"
+version = "0.1.0"
+description = "高分七号 DSM 提取建筑白膜（LOD1）：nDSM 阈值提取、高度估计、OBJ/DXF/GeoJSON 输出"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+gf7white = "gf7_white_model.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/gf7_white_model"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
