@@ -47,11 +47,24 @@ class ExtractTest(unittest.TestCase):
     def test_geojson_output_shape(self):
         data = buildings_to_geojson(self.buildings)
         self.assertEqual(len(data["features"]), 3)
-        ring = data["features"][0]["geometry"]["coordinates"][0]
+        feat0 = data["features"][0]
+        ring = feat0["geometry"]["coordinates"][0]
         self.assertEqual(ring[0], ring[-1])  # closed ring
-        props = data["features"][0]["properties"]
+        props = feat0["properties"]
+        self.assertEqual(feat0["id"], props["id"])
         self.assertIn("height_m", props)
+        self.assertIn("floors_est", props)
         self.assertIn("confidence", props)
+
+    def test_calibration_36p5_building_extraction(self):
+        dsm, dtm = build(include_calibration_36p5=True)
+        buildings, _ = extract_buildings(dsm, dtm)
+        self.assertEqual(len(buildings), 4)
+        b_cal = buildings[0]  # largest footprint: 20 x 19 = 380 m2 -> B0001
+        self.assertEqual(b_cal.id, "B0001")
+        self.assertEqual(b_cal.area_m2, 380.0)
+        self.assertAlmostEqual(b_cal.height_m, 36.5, places=2)
+        self.assertEqual(b_cal.floors_est, 12)
 
     def test_courtyard_hole_is_preserved_in_model(self):
         from gf7_white_model.grid import AsciiGrid
@@ -208,6 +221,26 @@ class FootprintExtrudeTest(unittest.TestCase):
             extrude_geojson(data)
         meshes, _ = extrude_geojson(data, default_height=9)
         self.assertEqual(len(meshes), 1)
+
+    def test_top_level_id_invalid_alias_fallthrough_and_small_planar_tile(self):
+        data = {
+            "type": "FeatureCollection",
+            "features": [
+                {
+                    "type": "Feature",
+                    "id": "TOP_365",
+                    "properties": {"height_m": "N/A", "height": 36.5},
+                    "geometry": {
+                        "type": "Polygon",
+                        "coordinates": [[[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]]],
+                    },
+                }
+            ],
+        }
+        meshes, report = extrude_geojson(data)
+        self.assertEqual(report["coordinate_mode"], "projected metres (assumed)")
+        self.assertEqual(meshes[0].name, "TOP_365")
+        self.assertAlmostEqual(meshes[0].signed_volume(), 4 * 4 * 36.5, places=3)
 
 
 if __name__ == "__main__":
