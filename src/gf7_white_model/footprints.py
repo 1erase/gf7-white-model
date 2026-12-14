@@ -13,20 +13,27 @@ from pathlib import Path
 from .geometry import Point2, prism_with_holes
 from .mesh import Mesh
 
-HEIGHT_KEYS = ("height_m", "height", "Height", "HEIGHT", "building_height")
+HEIGHT_KEYS = ("height_m", "building_height", "height", "HEIGHT", "Height", "h")
 BASE_KEYS = ("base_elev_m", "base_elev", "ground_elev_m", "base_z")
-FLOOR_KEYS = ("floors_est", "floors", "levels", "building:levels")
+FLOOR_KEYS = ("floors", "FLOORS", "levels", "building:levels", "floor", "floors_est")
 
 
-def _first_number(props: dict, keys: tuple[str, ...]) -> float | None:
+def _first_finite_number(props: dict, keys: tuple[str, ...], positive_only: bool = False) -> float | None:
     for key in keys:
         value = props.get(key)
-        if value is None:
+        if value is None or isinstance(value, bool):
+            continue
+        if isinstance(value, str) and not value.strip():
             continue
         try:
-            return float(value)
+            num = float(value)
         except (TypeError, ValueError):
             continue
+        if not math.isfinite(num):
+            continue
+        if positive_only and num <= 0:
+            continue
+        return num
     return None
 
 
@@ -53,9 +60,16 @@ def _looks_like_lonlat(rings: list[list[Point2]]) -> bool:
         return False
     xs = [p[0] for p in points]
     ys = [p[1] for p in points]
+    max_ring_span = 0.0
+    for ring in rings:
+        if len(ring) >= 2:
+            rxs = [p[0] for p in ring]
+            rys = [p[1] for p in ring]
+            max_ring_span = max(max_ring_span, max(rxs) - min(rxs), max(rys) - min(rys))
     return (
         all(-180 <= x <= 180 for x in xs)
         and all(-90 <= y <= 90 for y in ys)
+        and max_ring_span < 0.5
         and max(xs) - min(xs) < 5
         and max(ys) - min(ys) < 5
     )
@@ -84,15 +98,19 @@ def extrude_geojson(
             skipped += 1
             continue
         props = feature.get("properties") or {}
-        height = _first_number(props, HEIGHT_KEYS)
+        height = _first_finite_number(props, HEIGHT_KEYS, positive_only=True)
         if height is None:
-            floors = _first_number(props, FLOOR_KEYS)
-            height = floors * floor_height if floors else default_height
+            floors = _first_finite_number(props, FLOOR_KEYS, positive_only=True)
+            height = floors * floor_height if floors is not None else default_height
         if height is None or height <= 0:
             skipped += 1
             continue
-        base = _first_number(props, BASE_KEYS) or 0.0
-        name = str(props.get("id") or props.get("name") or f"B{i + 1:04d}")
+        base_val = _first_finite_number(props, BASE_KEYS, positive_only=False)
+        base = base_val if base_val is not None else 0.0
+        raw_id = feature.get("id")
+        if raw_id is None or (isinstance(raw_id, str) and not raw_id.strip()):
+            raw_id = props.get("id") or props.get("name") or f"B{i + 1:04d}"
+        name = str(raw_id)
         for j, (ring, holes) in enumerate(rings):
             holes_preserved += len(holes)
             parsed.append(

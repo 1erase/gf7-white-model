@@ -312,6 +312,7 @@ def buildings_to_geojson(buildings: list[Building]) -> dict:
         features.append(
             {
                 "type": "Feature",
+                "id": b.id,
                 "properties": b.properties(),
                 "geometry": {"type": "Polygon", "coordinates": coords},
             }
