@@ -1,6 +1,6 @@
 """Extrude existing building footprints (GeoJSON) into a white model.
 
-Use this when footprints come from elsewhere (manual digitising on the GF-7
+Use this when footprints come from elsewhere (manual digitising on an
 orthophoto, a segmentation model, OSM, ...) and heights are in properties.
 """
 

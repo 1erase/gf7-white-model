@@ -1,4 +1,4 @@
-"""Extract LOD1 white-model buildings from a DSM (e.g. GF-7 stereo DSM).
+"""Extract LOD1 white-model buildings from a DSM (e.g. stereo DSM).
 
 Pipeline: nDSM = DSM - DTM -> height threshold -> connected components ->
 rectilinear footprint tracing -> robust roof-height estimate -> extrusion.

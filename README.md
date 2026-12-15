@@ -1,5 +1,20 @@
-# gf7-white-model
-A zero-dependency Python (>= 3.10) CLI pipeline for extracting **LOD1 3D building white models** (2D footprints + roof elevations, untextured) from stereo-photogrammetry **DSM / DTM** elevation rasters (compatible with Pléiades, WorldView, ALOS PRISM, Gaofen-7, or airborne LiDAR ASCII grids). Outputs GeoJSON footprints, watertight OBJ/DXF 3D meshes, and per-building CSV metrics.
+# LOD1 buildings from stereo elevation grids
+
+Extract footprints, roof heights and untextured 3D models from aligned DSM and DTM grids. The inputs can come from stereo satellite imagery, aerial photogrammetry or lidar. Process the image pair in photogrammetry software first. This Python CLI starts with Esri ASCII elevation grids and exports GeoJSON, OBJ, DXF and CSV.
+
+[View the synthetic benchmark](https://1erase.github.io/geo3d-quick-viewer/) by selecting **DSM benchmark** and locating **B0001**. The original package and command names remain unchanged.
+
+## Reproduce the calibration case
+
+After installing the CLI, run these commands from the repository root.
+
+~~~sh
+python examples/make_synthetic.py out --with-36p5
+gf7white extract --dsm out/dsm.asc --dtm out/dtm.asc --out-geojson out/buildings.geojson
+~~~
+
+Expect four buildings including the 36.5 m calibration block. [Grok Geo Inspector](https://github.com/1erase/grok-geo-inspector) can check this export offline. All inputs in this example are generated locally.
+
 ## Where It Fits in the Photogrammetry Pipeline
 ```
 Stereo Satellite / Aerial Imagery Pairs

@@ -1,6 +1,6 @@
 """ESRI ASCII grid I/O — the interchange format every GIS can export.
 
-GF-7 workflow: produce DSM/DTM in your photogrammetry/GIS software, export
+Stereo workflow: produce DSM/DTM in your photogrammetry/GIS software, export
 both as ASCII grid (.asc) in a projected CRS (metres), then run this tool.
 """
 
