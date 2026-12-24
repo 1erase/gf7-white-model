@@ -55,9 +55,14 @@ class Mesh:
         return lo, hi  # type: ignore[return-value]
 
     def signed_volume(self) -> float:
+        if not self.faces or not self.vertices:
+            return 0.0
+        ref = self.vertices[0]
         total = 0.0
         for a, b, c in self.faces:
-            va, vb, vc = self.vertices[a], self.vertices[b], self.vertices[c]
+            va = _sub(self.vertices[a], ref)
+            vb = _sub(self.vertices[b], ref)
+            vc = _sub(self.vertices[c], ref)
             total += _dot(va, _cross(vb, vc)) / 6.0
         return total
 

@@ -80,6 +80,8 @@ class AsciiGrid:
 
 
 def percentile(sorted_values: list[float], pct: float) -> float:
+    if not math.isfinite(pct) or pct < 0.0 or pct > 100.0:
+        raise ValueError(f"percentile must be within [0, 100], got {pct}")
     if not sorted_values:
         raise ValueError("percentile of empty list")
     if len(sorted_values) == 1:

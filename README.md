@@ -58,7 +58,7 @@ gf7white extract --dsm tile_dsm.asc --dtm tile_dtm.asc \
 - `--min-area`: Minimum building footprint area in $\text{m}^2$ (default: `30.0`) to reject canopy and DSM speckle noise.
 - `--height-percentile`: Roof height percentile across component pixels (default: `90.0`), robust against edge drop-offs and rooftop HVAC clutter.
 - `--regularize-fill`: Replace high-fill-ratio footprints (e.g., `>= 0.85`) with their bounding rectangle for clean industrial blocks.
-- `--simplify`: Contour Douglas-Peucker simplification tolerance in meters to reduce stair-step raster vertices.
+- `--simplify`: Topology-preserving Douglas-Peucker simplification tolerance in meters to reduce stair-step raster vertices without introducing self-intersections or courtyard collisions.
 - `--base-mode`: `zero` (default, places bases at $Z=0$ for CAD assembly) or `ground` (places bases at local terrain elevation).
 - Omit `--dtm` in flat terrain to estimate ground elevation automatically from a low DSM percentile (`--ground-percentile`).
 ## Direct Extrusion from Existing GeoJSON Footprints
